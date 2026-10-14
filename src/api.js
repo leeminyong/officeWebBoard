@@ -37,6 +37,20 @@ export async function renameBoard(key, label) {
   return { ok: res.ok, data: await res.json() }
 }
 
+// 게시판을 다른 게시판의 하위 메뉴로 옮기거나, 다시 최상위 메뉴로 꺼내는 함수입니다.
+// key       : 옮길 게시판의 고유 식별자 (예: 'board_123')
+// parentKey : 새 부모 게시판의 key 입니다. null 이면 최상위 메뉴로 꺼냅니다.
+// 주소 끝의 /parent : "이 게시판의 부모만 바꾼다"는 뜻입니다. 이름을 바꾸는 주소(/api/boards/key)와 구분하려고 붙였습니다.
+// 반환값: { ok: true/false, data: { key, parent_key } 또는 { error: '...' } }
+export async function moveBoard(key, parentKey) {
+  const res = await fetch(`/api/boards/${key}/parent`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parentKey }),
+  })
+  return { ok: res.ok, data: await res.json() }
+}
+
 // 게시판을 삭제하는 함수입니다.
 // key : 삭제할 게시판의 고유 식별자 (예: 'board_123')
 // DELETE 방식 : HTTP에서 '데이터를 삭제할 때' 쓰는 방식입니다.

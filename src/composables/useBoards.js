@@ -6,7 +6,7 @@
 import { ref, computed } from 'vue'
 
 // 게시판 목록을 서버에서 가져오거나 추가/수정/삭제하는 API 함수들입니다.
-import { fetchBoards as apiFetchBoards, addBoard as apiAddBoard, renameBoard as apiRenameBoard, deleteBoard as apiDeleteBoard } from '../api.js'
+import { fetchBoards as apiFetchBoards, addBoard as apiAddBoard, renameBoard as apiRenameBoard, moveBoard as apiMoveBoard, deleteBoard as apiDeleteBoard } from '../api.js'
 
 // 기본 게시판 4개를 정의한 정적 데이터입니다.
 // 서버 응답이 오기 전에도 메뉴가 바로 표시되도록 미리 채워둡니다.
@@ -83,6 +83,25 @@ export function useBoards() {
     }
   }
 
+  // moveBoard : 게시판을 다른 게시판의 하위 메뉴로 옮기거나, 다시 최상위 메뉴로 꺼내는 함수입니다.
+  // key       : 옮길 게시판 (예: 'board_123')
+  // parentKey : 새 부모 게시판의 key. null 이면 최상위 메뉴로 꺼냅니다.
+  async function moveBoard(key, parentKey) {
+    try {
+      const result = await apiMoveBoard(key, parentKey)
+      if (result.ok) {
+        // boards 배열에서 해당 key 를 찾아 parent_key 만 바꿉니다. (renameBoard 와 같은 방식)
+        // 배열 안의 순서는 그대로 두므로 메뉴 순서는 바뀌지 않고, 어느 메뉴 밑에 그려질지만 바뀝니다.
+        // boards 가 바뀌면 AppSidebar.vue 의 boardTree(computed)가 자동으로 다시 계산되어 화면이 바뀝니다.
+        boards.value = boards.value.map(b => b.key === key ? { ...b, parent_key: result.data.parent_key } : b)
+        return { ok: true }
+      }
+      return { ok: false, error: result.data?.error || '메뉴 이동에 실패했습니다.' }
+    } catch {
+      throw new Error('서버 통신 오류')
+    }
+  }
+
   // deleteBoard : 사용자 추가 게시판과 그 안의 게시글을 모두 삭제하는 함수입니다.
   // key : 삭제할 게시판의 식별자 (예: 'board_123')
   async function deleteBoard(key) {
@@ -113,5 +132,5 @@ export function useBoards() {
   }
 
   // 이 composable을 사용하는 컴포넌트에서 접근할 수 있도록 필요한 것들을 반환합니다.
-  return { boards, boardMap, addBoard, renameBoard, deleteBoard, loadBoards }
+  return { boards, boardMap, addBoard, renameBoard, moveBoard, deleteBoard, loadBoards }
 }

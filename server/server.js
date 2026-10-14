@@ -361,6 +361,58 @@ app.put('/api/boards/:key', requireAdmin, (req, res) => {
   res.json({ key, label: trimmed });
 });
 
+// ── 게시판 부모 변경 (다른 메뉴 밑으로 옮기기 / 최상위로 꺼내기) ──────────
+// 왼쪽 메뉴 편집 모드에서 메뉴를 끌어다 다른 메뉴 위에 놓거나, 하위 메뉴의 ↩ 꺼내기 버튼을 누를 때 호출됩니다.
+// PUT /api/boards/:key/parent → 특정 key 게시판의 parent_key(부모 게시판 key) 칸만 바꿉니다.
+//   요청 예) { parentKey: 'board_123' } → board_123 의 하위 메뉴로 옮깁니다.
+//           { parentKey: null }        → 최상위 메뉴로 꺼냅니다.
+// 게시글은 게시판 key 로 연결되어 있고 key 는 바뀌지 않으므로, 글·댓글·첨부파일은 건드리지 않습니다.
+// 메뉴 순서(sort_order)도 바꾸지 않습니다. 그래서 다시 꺼내면 원래 있던 자리로 돌아옵니다.
+app.put('/api/boards/:key/parent', requireAdmin, (req, res) => {
+  const { key } = req.params;   // 옮길 게시판의 key 입니다. 예) /api/boards/board_123/parent → key = 'board_123'
+  // A || B : A 가 비어 있으면(없음, null, 빈 글자) B 를 씁니다. parentKey 가 없으면 null(최상위 메뉴)로 봅니다.
+  const parentKey = req.body.parentKey || null;
+
+  // 기본 게시판은 이름 변경/삭제와 마찬가지로 옮길 수 없습니다.
+  if (DEFAULT_BOARD_KEYS.has(key))
+    return res.status(403).json({ error: '기본 게시판은 옮길 수 없습니다.' });
+
+  // 존재하지 않는 게시판이면 오류를 반환합니다.
+  if (!BOARDS.has(key))
+    return res.status(404).json({ error: '게시판을 찾을 수 없습니다.' });
+
+  // 다른 메뉴 밑으로 옮길 때만 아래 검사를 합니다. (최상위로 꺼낼 때는 parentKey 가 null 이라 건너뜁니다)
+  if (parentKey) {
+    // 자기 자신을 자기 부모로 만들 수는 없습니다.
+    if (parentKey === key)
+      return res.status(400).json({ error: '자기 자신 밑으로는 옮길 수 없습니다.' });
+
+    // 옮길 곳(새 부모)이 실제로 있는 게시판인지 확인합니다.
+    if (!BOARDS.has(parentKey))
+      return res.status(404).json({ error: '옮길 곳의 게시판을 찾을 수 없습니다.' });
+
+    // 화면의 왼쪽 메뉴는 "최상위 → 하위" 2단계까지만 그립니다. 3단계가 되면 그 메뉴는 화면에 그려지지 않습니다.
+    // 그래서 3단계가 되는 두 가지 경우를 막습니다.
+
+    // (1) 옮길 곳이 이미 다른 메뉴의 하위 메뉴인 경우
+    const parent = db.prepare('SELECT parent_key FROM boards WHERE key = ?').get(parentKey);
+    if (parent.parent_key)
+      return res.status(400).json({ error: '하위 메뉴 밑으로는 옮길 수 없습니다.' });
+
+    // (2) 옮기려는 게시판이 자기 하위 메뉴를 가지고 있는 경우 (그 하위 메뉴들이 3단계가 됩니다)
+    // COUNT(*) : 조건에 맞는 줄이 몇 개인지 세는 SQL 문법입니다.
+    const childCount = db.prepare('SELECT COUNT(*) as count FROM boards WHERE parent_key = ?').get(key).count;
+    if (childCount > 0)
+      return res.status(400).json({ error: '하위 메뉴가 있는 게시판은 다른 메뉴 밑으로 옮길 수 없습니다.' });
+  }
+
+  // UPDATE … SET parent_key = ? : 해당 게시판의 부모만 바꿉니다. null 을 넣으면 최상위 메뉴가 됩니다.
+  db.prepare('UPDATE boards SET parent_key = ? WHERE key = ?').run(parentKey, key);
+
+  // 바뀐 parent_key 를 돌려줘서 화면이 바로 메뉴 구조를 다시 그릴 수 있게 합니다.
+  res.json({ key, parent_key: parentKey });
+});
+
 // ── 게시판 삭제 ────────────────────────────────────────────
 // 사용자가 추가한 게시판과 그 안의 게시글/댓글/첨부파일을 모두 삭제합니다.
 // DELETE /api/boards/:key → 해당 key의 게시판을 삭제합니다.

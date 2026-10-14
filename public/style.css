@@ -77,6 +77,15 @@ a { color: inherit; text-decoration: none; }
   border-right: 1px solid #dfe3ea;
   box-shadow: 1px 0 4px rgba(0,0,0,.04);
   z-index: 10;
+  /* overflow-y : 내용이 이 상자의 세로 높이보다 길 때 어떻게 할지 정하는 속성입니다. (y = 세로 방향) */
+  /* auto : 내용이 넘칠 때만 세로 스크롤바를 만들고, 넘치지 않으면 만들지 않습니다. */
+  /* 이 메뉴는 position: fixed 로 화면에 고정되어 페이지를 스크롤해도 움직이지 않습니다. */
+  /* 그래서 게시판이 많아지면 화면 아래로 넘친 메뉴를 볼 수 없었고, 메뉴 안에서 따로 스크롤되게 했습니다. */
+  /* (안드로이드에서 LinearLayout 을 ScrollView 로 감싸는 것과 같은 효과입니다.) */
+  overflow-y: auto;
+  /* scrollbar-width : 스크롤바의 굵기를 정하는 속성입니다. thin 은 기본보다 얇은 스크롤바입니다. */
+  /* 메뉴 너비가 220px 로 좁아서, 스크롤바가 굵으면 메뉴 이름 자리가 줄어 "..." 으로 더 빨리 잘립니다. */
+  scrollbar-width: thin;
   /* transition : 값이 바뀔 때 한 번에 휙 바뀌지 않고 0.25초 동안 서서히 바뀌게 합니다. */
   /* transform(위치 이동)이 서서히 바뀌어서 메뉴가 왼쪽으로 스르륵 밀려나고, 다시 스르륵 나옵니다. */
   /* visibility 도 함께 적어서, 숨길 때는 밀려나는 움직임이 끝난 뒤에 완전히 숨겨집니다. */
@@ -96,6 +105,42 @@ a { color: inherit; text-decoration: none; }
 .menu-toggle-btn {
   font-size: 1rem;
   padding: 2px 10px;
+}
+
+/* ── 왼쪽 메뉴 맨 위 "편집" 버튼 ── */
+/* 관리자에게만 보이는 버튼입니다. 누르면 모든 메뉴 줄에 ✏️ 수정 / 📁 폴더 버튼이 나타나고, 다시 누르면 사라집니다. */
+/* 켜고 끄는 동작은 AppSidebar.vue 의 isEditMode / toggleEditMode 가 맡고, 여기서는 버튼 모양만 정합니다. */
+.side-menu-edit-toggle {
+  /* display: block → 버튼이 한 줄을 혼자 쓰게 합니다. */
+  /* margin: 위 0, 오른쪽 0, 아래 10px, 왼쪽 auto 순서입니다. */
+  /*   왼쪽 auto → 왼쪽에 남는 공간을 전부 여백으로 써서 버튼이 오른쪽 끝에 붙습니다. */
+  /*   아래 10px → 버튼과 첫 번째 메뉴("프로젝트") 사이를 띄웁니다. */
+  display: block;
+  margin: 0 0 10px auto;
+  padding: 4px 12px;
+  border: 1.5px solid #c5cfe8;
+  border-radius: 6px;
+  background: none;
+  color: #7a9cc7;
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  /* transition : 마우스를 올리거나 편집 모드가 바뀔 때 색이 0.15초 동안 부드럽게 바뀌게 합니다. */
+  transition: background .15s, color .15s, border-color .15s;
+}
+.side-menu-edit-toggle:hover {
+  background: #f0f6ff;
+  color: #1a73e8;
+  border-color: #1a73e8;
+}
+/* active : 편집 모드가 켜져 있는 동안 AppSidebar.vue 가 붙이는 클래스입니다. */
+/* 파란 배경 + 흰 글자로 바꿔서 "지금 편집 중"임을 알려줍니다. */
+/* 위의 :hover 규칙보다 아래에 적었기 때문에, 켜진 상태에서 마우스를 올려도 이 색이 유지됩니다. */
+.side-menu-edit-toggle.active {
+  background: #1a73e8;
+  color: #fff;
+  border-color: #1a73e8;
 }
 .side-menu-item {
   display: flex;
@@ -147,10 +192,10 @@ a { color: inherit; text-decoration: none; }
 .board-item-wrap .side-menu-item { flex: 1; min-width: 0; }
 
 /* ── 게시판 편집 버튼(연필 아이콘) ── */
-/* 사용자 추가 게시판에만 표시되며, 마우스를 올렸을 때만 나타납니다. */
+/* 사용자 추가 게시판에만 표시되며, 왼쪽 메뉴 맨 위 "편집" 버튼을 눌러 편집 모드를 켰을 때만 나타납니다. */
+/* 보이고 숨기는 것은 CSS 가 아니라 AppSidebar.vue 의 v-if(isEditMode) 가 맡습니다. 편집 모드가 아니면 버튼이 아예 만들어지지 않습니다. */
+/* (예전에는 opacity: 0 으로 투명하게 해두고 마우스를 올리면 보이게 했는데, 그 방식은 없앴습니다.) */
 .board-edit-btn {
-  /* opacity: 0 → 기본 상태에서는 투명하게 숨깁니다. */
-  opacity: 0;
   background: none;
   border: none;
   color: #aaa;
@@ -162,15 +207,12 @@ a { color: inherit; text-decoration: none; }
   flex-shrink: 0; /* 버튼이 줄어들지 않도록 고정합니다. */
   transition: opacity .15s, background .15s, color .15s;
 }
-/* 게시판 항목에 마우스를 올리면 편집 버튼이 나타납니다. */
-.board-item-wrap:hover .board-edit-btn { opacity: 1; }
 /* 편집 버튼 자체에 마우스를 올리면 파란색으로 강조합니다. */
 .board-edit-btn:hover { background: #e8f0fe; color: #1a73e8; }
 
 /* ── 폴더 아이콘 버튼 (하위 메뉴 추가) ── */
-/* board-edit-btn 과 같은 방식으로 마우스를 올렸을 때만 나타납니다. */
+/* board-edit-btn 과 같은 방식으로, 편집 모드를 켰을 때만 AppSidebar.vue 의 v-if(isEditMode) 로 만들어집니다. */
 .board-subfolder-btn {
-  opacity: 0;
   background: none;
   border: none;
   color: #aaa;
@@ -181,12 +223,10 @@ a { color: inherit; text-decoration: none; }
   flex-shrink: 0;
   transition: opacity .15s, background .15s, color .15s;
 }
-/* 마우스를 올리면 나타납니다. */
-.board-item-wrap:hover .board-subfolder-btn { opacity: 1; }
 /* 폴더 버튼 자체에 마우스를 올리면 파란색으로 강조합니다. */
 .board-subfolder-btn:hover { background: #e8f0fe; color: #1a73e8; }
 /* active : 폼이 열려 있는 동안 폴더 버튼을 항상 강조 표시합니다. */
-.board-subfolder-btn.active { opacity: 1; background: #e8f0fe; color: #1a73e8; }
+.board-subfolder-btn.active { background: #e8f0fe; color: #1a73e8; }
 
 /* ── 하위 메뉴 항목 ── */
 /* 부모 메뉴 아래에 12px 들여쓰기로 표시됩니다. */
@@ -211,6 +251,65 @@ a { color: inherit; text-decoration: none; }
 }
 .side-menu-sub-item:hover { color: #1a73e8 !important; }
 .side-menu-sub-item.active { color: #1a73e8 !important; }
+
+/* ── 메뉴 끌어다 놓기 (편집 모드) ── */
+/* 편집 모드에서 메뉴를 마우스로 집어 다른 메뉴 위에 놓으면 그 메뉴의 하위 메뉴가 됩니다. */
+/* 아래 클래스들은 AppSidebar.vue 가 끌기 상태에 따라 붙였다 뗐다 합니다. 여기서는 모양만 정합니다. */
+
+/* is-draggable : 마우스로 집을 수 있는 메뉴 줄에 붙습니다. */
+/* cursor: grab → 마우스를 올리면 펼친 손 모양이 되어 "집을 수 있음"을 알려줍니다. 그냥 클릭하면 지금처럼 게시판으로 이동합니다. */
+.board-item-wrap.is-draggable .side-menu-item { cursor: grab; }
+
+/* is-dragging : 지금 끌고 있는 원래 줄에 붙습니다. */
+/* opacity: .4 → 40% 만 보이게 흐리게 해서 "이 줄을 옮기는 중"임을 보여줍니다. */
+.board-item-wrap.is-dragging { opacity: .4; }
+
+/* drop-target : 끌고 있는 메뉴가 올라가 있는 "놓을 곳" 메뉴 묶음(board-group)에 붙습니다. */
+/* > 기호 : "바로 아래 자식 요소"만 고르는 CSS 문법입니다. :first-child 는 그중 첫 번째, 즉 묶음의 부모 메뉴 줄입니다. */
+/* box-shadow: inset 0 0 0 2px 색 → 요소 안쪽에 2px 두께의 테두리를 그립니다. */
+/*   border 로 테두리를 그리면 줄 크기가 2px 씩 커져서 아래 메뉴들이 밀리는데, box-shadow 는 크기를 바꾸지 않습니다. */
+.board-group.drop-target > .board-item-wrap:first-child {
+  background: #e8f0fe;
+  box-shadow: inset 0 0 0 2px #1a73e8;
+}
+
+/* drop-preview : "여기 하위 메뉴로 들어갑니다"를 미리 보여주는 점선 상자입니다. 마우스를 떼면 사라지고 실제 하위 메뉴가 그려집니다. */
+/* dashed : 점선 테두리입니다. 실제 메뉴가 아니라 미리보기임을 구분하려고 점선으로 했습니다. */
+.board-item-wrap.drop-preview {
+  border: 1.5px dashed #1a73e8;
+  background: #f0f6ff;
+}
+/* 미리보기 안의 글자는 파란색으로 표시합니다. (하위 메뉴 글자색 규칙이 !important 라서 여기도 !important 로 덮어씁니다) */
+.board-item-wrap.drop-preview .side-menu-sub-item { color: #1a73e8 !important; }
+
+/* top-level-drop-zone : "최상위 메뉴로 꺼내기" 칸입니다. 하위 메뉴를 끌고 있는 동안에만 AppSidebar.vue 가 만듭니다. */
+/* 하위 메뉴를 여기에 놓으면 다시 최상위 메뉴로 나갑니다. */
+.top-level-drop-zone {
+  /* position: sticky + bottom: 0 → 원래 자리는 메뉴 맨 끝이지만, 메뉴가 길어서 스크롤이 생긴 경우에는 */
+  /*   왼쪽 메뉴의 보이는 영역 맨 아래에 붙어 있게 합니다. 그래서 메뉴를 끝까지 내리지 않아도 바로 놓을 수 있습니다. */
+  /*   (안드로이드에서 스크롤되는 목록 아래에 고정된 하단 버튼을 두는 것과 비슷한 모양입니다.) */
+  position: sticky;
+  bottom: 0;
+  /* z-index: 1 → 겹치는 메뉴 줄보다 앞에 그려지게 합니다. */
+  z-index: 1;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1.5px dashed #1a73e8;
+  border-radius: 6px;
+  /* 배경을 메뉴 바탕과 같은 흰색으로 채웁니다. 투명하면 아래에 겹친 메뉴 글자가 비쳐 보입니다. */
+  background: #fff;
+  color: #1a73e8;
+  font-size: .85rem;
+  font-weight: 600;
+  /* text-align: center → 글자를 가운데 정렬합니다. */
+  text-align: center;
+}
+/* drop-target : 끌고 있는 하위 메뉴가 이 칸 위에 올라와 있을 때 붙습니다. */
+/* 배경을 파랗게 채우고 테두리를 점선에서 실선(solid)으로 바꿔서 "여기에 놓으면 됩니다"를 알려줍니다. */
+.top-level-drop-zone.drop-target {
+  background: #e8f0fe;
+  border-style: solid;
+}
 
 /* ── 하위 메뉴 추가 입력 폼 ── */
 /* 폴더 버튼 클릭 시 부모 메뉴 아래에 나타나는 입력 폼입니다. */
@@ -925,6 +1024,19 @@ textarea.form-control { resize: vertical; min-height: 200px; }
     white-space: nowrap;
     margin-top: 0;
   }
+  /* 맨 위 "편집" 버튼도 좁은 화면에서는 가로 탭 줄의 첫 번째 칸으로 들어갑니다. */
+  /* margin: 0 → 넓은 화면용 오른쪽 정렬 여백(왼쪽 auto, 아래 10px)을 없애서 탭들과 나란히 놓이게 합니다. */
+  .side-menu-edit-toggle {
+    flex: 0 0 auto;
+    margin: 0;
+    white-space: nowrap;
+  }
+  /* "최상위 메뉴로 꺼내기" 칸도 좁은 화면에서는 가로 탭 줄의 마지막 칸으로 들어갑니다. */
+  .top-level-drop-zone {
+    flex: 0 0 auto;
+    margin-top: 0;
+    white-space: nowrap;
+  }
   /* 사이드바가 상단으로 올라가므로 콘텐츠 영역의 왼쪽 여백을 초기화합니다. */
   .container {
     margin: 20px auto;
@@ -1035,6 +1147,28 @@ textarea.form-control { resize: vertical; min-height: 200px; }
   color: #74c0fc !important;
 }
 
+/* 메뉴 끌어다 놓기 다크 모드 : 놓을 곳 메뉴의 테두리와 점선 미리보기 상자 색을 어두운 배경에 맞춥니다. */
+[data-theme="dark"] .board-group.drop-target > .board-item-wrap:first-child {
+  background: #1c3a6b;
+  box-shadow: inset 0 0 0 2px #74c0fc;
+}
+[data-theme="dark"] .board-item-wrap.drop-preview {
+  border-color: #74c0fc;
+  background: #2c2e33;
+}
+[data-theme="dark"] .board-item-wrap.drop-preview .side-menu-sub-item {
+  color: #74c0fc !important;
+}
+/* "최상위 메뉴로 꺼내기" 칸 : 배경을 다크 모드의 메뉴 바탕색(#25262b)과 같게 맞춥니다. */
+[data-theme="dark"] .top-level-drop-zone {
+  background: #25262b;
+  border-color: #74c0fc;
+  color: #74c0fc;
+}
+[data-theme="dark"] .top-level-drop-zone.drop-target {
+  background: #1c3a6b;
+}
+
 /* "게시판 추가하기" 버튼 */
 [data-theme="dark"] .side-menu-add-btn {
   color: #6b8ab5;
@@ -1043,6 +1177,25 @@ textarea.form-control { resize: vertical; min-height: 200px; }
 
 [data-theme="dark"] .side-menu-add-btn:hover {
   background: #2c2e33;
+  color: #74c0fc;
+  border-color: #74c0fc;
+}
+
+/* 왼쪽 메뉴 맨 위 "편집" 버튼 */
+[data-theme="dark"] .side-menu-edit-toggle {
+  color: #6b8ab5;
+  border-color: #373a40;
+}
+
+[data-theme="dark"] .side-menu-edit-toggle:hover {
+  background: #2c2e33;
+  color: #74c0fc;
+  border-color: #74c0fc;
+}
+
+/* 편집 모드가 켜져 있을 때(active)의 다크 모드 색입니다. :hover 규칙보다 아래에 적어서 마우스를 올려도 이 색이 유지됩니다. */
+[data-theme="dark"] .side-menu-edit-toggle.active {
+  background: #1c3a6b;
   color: #74c0fc;
   border-color: #74c0fc;
 }
