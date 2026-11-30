@@ -65,6 +65,58 @@ a { color: inherit; text-decoration: none; }
   color: #fff;
 }
 
+/* ── 머리글 전체 검색창 (App.vue) ── */
+/* CSS 주석 문법: 슬래시+별표 로 열고 별표+슬래시 로 닫습니다. 화면에는 보이지 않습니다. */
+/* 입력칸과 🔍 버튼을 하나의 둥근 칸 안에 가로로 붙여 놓습니다. */
+.header-search {
+  display: flex;
+  align-items: center;
+  /* flex: 0 1 320px → "기본 너비 320px, 공간이 모자라면 줄어들 수 있음(1), 남아도 늘어나지 않음(0)" 이라는 뜻입니다. */
+  /* 안드로이드 LinearLayout의 layout_weight 처럼 남은 공간 배분 규칙을 정하는 문법입니다. */
+  flex: 0 1 320px;
+  /* min-width: 0 → 좁은 화면에서 입력칸이 오른쪽 버튼들을 밀어내지 않고 충분히 줄어들 수 있게 합니다. */
+  min-width: 0;
+  height: 32px;
+  /* 파란 머리글 위에서 자연스럽게 보이도록 반투명 흰색 배경과 테두리를 씁니다. (라이트/다크 버튼과 같은 느낌) */
+  background: rgba(255,255,255,.18);
+  border: 1.5px solid rgba(255,255,255,.4);
+  border-radius: 16px;
+  /* overflow: hidden → 안쪽 입력칸·버튼이 둥근 모서리 밖으로 삐져나오지 않게 자릅니다. */
+  overflow: hidden;
+  transition: background .15s, border-color .15s;
+}
+/* :focus-within → 안쪽 입력칸에 커서가 들어가 있을 때 바깥 칸을 더 밝게 강조합니다. */
+.header-search:focus-within {
+  background: rgba(255,255,255,.28);
+  border-color: #fff;
+}
+.header-search-input {
+  /* flex: 1 → 🔍 버튼을 뺀 나머지 너비를 입력칸이 모두 차지합니다. */
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 14px;
+  /* 배경·테두리를 없애서 바깥 .header-search 칸의 모양이 그대로 보이게 합니다. */
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: .85rem;
+  font-family: inherit;
+  /* outline: none → 클릭했을 때 브라우저가 그리는 기본 테두리를 없앱니다. (강조는 위 :focus-within 이 대신 합니다) */
+  outline: none;
+}
+/* ::placeholder → 입력 전에 흐리게 보이는 안내 글자("전체 게시판 검색")의 색입니다. */
+.header-search-input::placeholder { color: rgba(255,255,255,.7); }
+.header-search-btn {
+  height: 100%;
+  padding: 0 12px 0 6px;
+  border: none;
+  background: transparent;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.header-search-btn:hover { background: rgba(255,255,255,.15); }
+
 /* ── 왼쪽 메뉴 ── */
 .side-menu {
   position: fixed;
@@ -612,6 +664,19 @@ a { color: inherit; text-decoration: none; }
   padding: 1px 7px;
   font-size: .78rem;
   margin-left: 2px;
+}
+/* badge-board : 전체 검색 결과 화면(SearchResultView.vue)에서 제목 앞에 붙는 "어느 게시판 글인지" 표시입니다. */
+/* 파란 제목 링크와 구분되도록 회색 계열의 작은 네모 칸으로 보여줍니다. */
+.badge-board {
+  display: inline-block;
+  background: #eef0f3;
+  color: #555;
+  border-radius: 4px;
+  padding: 1px 7px;
+  font-size: .75rem;
+  margin-right: 6px;
+  /* white-space: nowrap → "유지보수(완료)" 같은 이름이 중간에서 줄바꿈되지 않게 합니다. */
+  white-space: nowrap;
 }
 /* badge-pin : 고정 게시글 앞에 표시되는 📌 아이콘 스타일입니다. */
 /* margin-right : 아이콘과 제목 사이의 간격을 줍니다. */
@@ -1446,6 +1511,12 @@ textarea.form-control { resize: vertical; min-height: 200px; }
 [data-theme="dark"] .badge-file {
   background: #332b00;
   color: #f5c518;
+}
+
+/* 전체 검색 결과의 게시판 이름 표시 : 어두운 배경에 맞게 진한 회색 칸 + 밝은 회색 글자로 바꿉니다. */
+[data-theme="dark"] .badge-board {
+  background: #2c2e33;
+  color: #a6a7ab;
 }
 
 [data-theme="dark"] .text-muted {

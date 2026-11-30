@@ -99,6 +99,17 @@ export async function fetchPostList(page, board, search = '') {
   return res.json()
 }
 
+// fetchSearchResults : 모든 게시판에서 검색어가 들어간 글을 찾아오는 함수입니다. (머리글 검색창에서 사용)
+// search : 검색어, page : 가져올 페이지 번호 (1부터 시작)
+// 위의 fetchPostList 와 달리 board(게시판)를 보내지 않습니다. 서버가 볼 수 있는 모든 게시판에서 찾습니다.
+// 반환값 예시: { posts: [{ id, board, title, ... }], pagination: { total, page, totalPages } }
+export async function fetchSearchResults(search, page = 1) {
+  // URLSearchParams : 한글 검색어도 주소에 안전하게 넣을 수 있게 바꿔 줍니다. (안드로이드 Uri.Builder와 비슷)
+  const params = new URLSearchParams({ search: search.trim(), page })
+  const res = await fetch(`/api/search?${params}`)
+  return res.json()
+}
+
 export async function fetchPost(postId) {
   const res = await fetch(`/api/posts/${postId}`)
   if (!res.ok) return null

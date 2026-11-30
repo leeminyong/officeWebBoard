@@ -554,6 +554,77 @@ app.get('/api/posts', (req, res) => {
   });
 });
 
+// ── 전체 게시판 검색 ───────────────────────────────────────
+// 머리글(헤더)의 검색창에서 호출합니다. 요청 예) /api/search?search=키워드&page=1
+// 위의 게시글 목록 API(/api/posts)는 게시판 하나(board)를 꼭 정해서 그 안에서만 찾지만,
+// 이 API는 게시판 구분 없이 모든 게시판에서 제목·내용에 검색어가 들어간 글을 찾습니다.
+// 단, 멤버는 관리자가 허용한 게시판의 글만 결과에 나와야 하므로 게시판 조건을 따로 붙입니다.
+// (이 조건이 없으면 멤버가 검색으로 막힌 게시판의 글 제목을 볼 수 있게 됩니다.)
+app.get('/api/search', (req, res) => {
+  // trim() : 앞뒤 공백을 제거합니다. || '' : search 값이 없으면 빈 문자열을 씁니다.
+  const searchRaw = (req.query.search || '').trim();
+  // parseInt() : 문자열 '2' 를 숫자 2로 바꿉니다. 숫자가 아니면 NaN 이 되어 || 1 로 1페이지가 됩니다.
+  // Math.max(1, ...) : 0이나 음수가 들어와도 최소 1페이지가 되게 합니다.
+  const page   = Math.max(1, parseInt(req.query.page) || 1);
+  const limit  = 10;
+  const offset = (page - 1) * limit;
+  // 결과가 없을 때 돌려줄 빈 응답입니다. 아래 두 곳에서 같이 쓰려고 미리 만들어 둡니다.
+  const emptyResult = { posts: [], pagination: { total: 0, page: 1, limit, totalPages: 0 } };
+
+  // 검색어가 비어 있으면 모든 글이 결과로 나오게 되므로, 찾지 않고 빈 결과를 돌려줍니다.
+  if (!searchRaw) return res.json(emptyResult);
+
+  // boardKeys : 검색할 게시판 key 배열입니다.
+  //   관리자 → null (게시판 제한 없음, 모든 게시판에서 찾기)
+  //   멤버   → 관리자가 허용한 게시판 key 배열 (예: ['project', 'board_123'])
+  // 삼항연산자(조건 ? A : B) : 조건이 true면 A, false면 B를 고릅니다.
+  const boardKeys = isAdmin(req) ? null : getMemberBoards();
+  // 멤버인데 허용된 게시판이 하나도 없으면 찾을 곳이 없으므로 빈 결과를 돌려줍니다.
+  if (boardKeys && boardKeys.length === 0) return res.json(emptyResult);
+
+  // LIKE '%검색어%' : 제목이나 내용 어디든 검색어가 포함된 글을 찾습니다. (% = 아무 글자 0개 이상)
+  const searchParam = `%${searchRaw}%`;
+
+  // boardCond : 멤버일 때만 붙이는 게시판 조건 SQL 입니다.
+  //   IN (?, ?, ?) : "board 값이 괄호 안의 값 중 하나와 같으면" 이라는 SQL 문법입니다.
+  //   map(() => '?') : 허용 게시판 개수만큼 '?' 를 만들고, join(',') 으로 '?,?,?' 처럼 이어 붙입니다.
+  //   값을 SQL 문자열에 직접 넣지 않고 '?' 자리에 따로 넘기는 이유는, 이상한 글자가 SQL로 실행되는 것(SQL 인젝션)을 막기 위해서입니다.
+  // 관리자일 때는 빈 문자열('')이라 조건이 붙지 않습니다.
+  const boardCond = boardKeys ? `AND p.board IN (${boardKeys.map(() => '?').join(',')})` : '';
+  // boardArgs : 위 '?' 자리에 들어갈 실제 게시판 key 들입니다. 관리자는 빈 배열입니다.
+  const boardArgs = boardKeys || [];
+
+  // 1단계: 전체 결과 개수를 셉니다. (페이지 번호를 몇 개 보여줄지 계산하는 데 씁니다.)
+  const { count } = db.prepare(`
+    SELECT COUNT(*) AS count FROM posts p
+    WHERE (p.title LIKE ? OR p.content LIKE ?) ${boardCond}
+  `).get(searchParam, searchParam, ...boardArgs);
+
+  // 2단계: 현재 페이지에 보여줄 글 10개를 가져옵니다.
+  // p.board 도 함께 가져와서 화면에 "어느 게시판 글인지" 표시하고, 글을 열 때 게시판 정보로 넘깁니다.
+  // 여러 게시판이 섞여 있으므로 게시판별 정렬(완료/미정 뒤로 보내기, 고정글) 대신 최신 글이 위로 오게 정렬합니다.
+  // LEFT JOIN + COUNT(DISTINCT ...) : 댓글 수와 첨부파일 수를 같이 셉니다. (목록 API와 같은 방식)
+  // ... (스프레드 문법) : 배열 안의 값들을 하나씩 풀어서 함수 인자로 넘깁니다.
+  const posts = db.prepare(`
+    SELECT p.id, p.board, p.title, p.created_at,
+           COUNT(DISTINCT c.id) AS comment_count,
+           COUNT(DISTINCT f.id) AS file_count
+    FROM posts p
+    LEFT JOIN comments c ON c.post_id = p.id
+    LEFT JOIN files    f ON f.post_id = p.id
+    WHERE (p.title LIKE ? OR p.content LIKE ?) ${boardCond}
+    GROUP BY p.id
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT ? OFFSET ?
+  `).all(searchParam, searchParam, ...boardArgs, limit, offset);
+
+  // 3단계: 목록 API와 같은 모양({ posts, pagination })으로 돌려줘서 화면의 Pagination 컴포넌트를 그대로 쓸 수 있게 합니다.
+  res.json({
+    posts,
+    pagination: { total: Number(count), page, limit, totalPages: Math.ceil(Number(count) / limit) },
+  });
+});
+
 // ── 게시글 상세 ────────────────────────────────────────────
 // 상세 화면에 댓글과 첨부파일까지 같이 보여주려고 게시글 하나의 관련 데이터를 모두 조회합니다.
 app.get('/api/posts/:id', (req, res) => {

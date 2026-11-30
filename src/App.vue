@@ -15,6 +15,25 @@
       >☰</button>
       <h1 @click="router.push('/')">📋 게시판</h1>
 
+      <!-- ── 전체 게시판 검색창 ── -->
+      <!-- 머리글은 로그인 화면을 뺀 모든 화면에 나오므로, 글을 읽다가도 바로 검색할 수 있습니다. -->
+      <!-- 게시판 목록 아래의 검색창(PostListView.vue)은 "현재 게시판 안"에서만 찾고, 이 검색창은 "모든 게시판"에서 찾습니다. -->
+      <div class="header-search">
+        <!-- v-model : 입력창 글자와 headerKeyword 변수를 양쪽으로 연결합니다. 입력하면 변수가, 변수가 바뀌면 입력창이 바뀝니다. -->
+        <!--   (안드로이드 Data Binding의 @={} 양방향 바인딩과 비슷합니다.) -->
+        <!-- @keyup.enter : 엔터 키를 뗄 때 goSearch()를 실행합니다. (안드로이드 setOnEditorActionListener와 비슷) -->
+        <!-- type="search" : 검색용 입력칸이라는 표시입니다. 휴대폰 키보드에 "검색" 버튼이 나옵니다. -->
+        <input
+          v-model="headerKeyword"
+          class="header-search-input"
+          type="search"
+          placeholder="전체 게시판 검색"
+          @keyup.enter="goSearch"
+        />
+        <!-- 🔍 버튼 : 마우스로 눌러도 검색되게 합니다. (엔터와 같은 goSearch 실행) -->
+        <button class="header-search-btn" title="전체 게시판에서 검색" @click="goSearch">🔍</button>
+      </div>
+
       <!-- 헤더 오른쪽 버튼 영역: margin-left:auto 로 오른쪽 끝에 배치됩니다. -->
       <div style="margin-left:auto;display:flex;gap:6px">
         <!-- 👥 멤버 권한 버튼 : 관리자로 로그인했을 때만 보입니다. (v-if="isAdmin") -->
@@ -101,6 +120,30 @@ watch(() => route.path, path => {
 function toggleSidebar() {
   sidebarHidden.value = !sidebarHidden.value
 }
+
+// ── 머리글 전체 검색 ─────────────────────────────────────────
+// headerKeyword : 머리글 검색창에 입력 중인 글자입니다. ref('') : 빈 글자로 시작하는 반응형 변수입니다.
+const headerKeyword = ref('')
+
+// goSearch : 엔터나 🔍 버튼을 누르면 실행됩니다.
+// 1단계: 앞뒤 공백을 지운 검색어를 만듭니다. (trim() : 앞뒤 공백 제거)
+// 2단계: 검색어가 비어 있으면 아무것도 하지 않습니다. (if (!keyword) return : 값이 없으면 함수를 바로 끝냄)
+// 3단계: 검색 결과 화면(/search?q=검색어)으로 이동합니다. 실제 검색은 그 화면(SearchResultView.vue)이 합니다.
+//        router.push() : 화면 이동입니다. (안드로이드 startActivity()와 비슷)
+//        query: { q: keyword } : 주소 뒤에 ?q=검색어 를 붙입니다. 한글도 자동으로 안전하게 바뀝니다.
+function goSearch() {
+  const keyword = headerKeyword.value.trim()
+  if (!keyword) return
+  router.push({ path: '/search', query: { q: keyword } })
+}
+
+// 주소의 ?q= 값이 바뀌면 검색창 글자도 맞춰 줍니다.
+// 예) 검색 결과 화면에서 새로고침하거나 뒤로가기로 이전 검색 결과로 돌아왔을 때, 검색창에도 그 검색어가 보이게 합니다.
+// route.path === '/search' 일 때만 맞추는 이유: 검색 결과에서 글을 열면 주소에 ?q= 가 없어지는데,
+// 그때 검색창을 비우지 않고 방금 검색어를 그대로 남겨 두어 다시 검색하기 편하게 하려는 것입니다.
+watch(() => route.query.q, q => {
+  if (route.path === '/search') headerKeyword.value = q || ''
+})
 
 // isDark : 현재 다크 모드 여부를 저장하는 반응형 변수입니다.
 // localStorage.getItem('theme') : 브라우저에 저장된 테마 설정을 불러옵니다.

@@ -6,6 +6,8 @@ import WriteFormView from './views/WriteFormView.vue'
 import LoginView from './views/LoginView.vue'
 // MemberAccessView : 관리자가 멤버에게 보여줄 게시판을 체크하는 화면입니다.
 import MemberAccessView from './views/MemberAccessView.vue'
+// SearchResultView : 머리글 검색창에서 검색했을 때 보여주는 "전체 게시판 검색 결과" 화면입니다.
+import SearchResultView from './views/SearchResultView.vue'
 // useAuth : 로그인 상태를 확인하는 컴포저블입니다.
 import { useAuth } from './composables/useAuth.js'
 
@@ -20,6 +22,9 @@ export const router = createRouter({
     { path: '/posts/:id/edit', component: WriteFormView },
     // /admin/member : 👥 멤버 권한 화면입니다. 관리자만 들어갈 수 있습니다. (아래 네비게이션 가드에서 검사)
     { path: '/admin/member', component: MemberAccessView },
+    // /search : 전체 게시판 검색 결과 화면입니다. 검색어는 주소 뒤 ?q= 로 넘깁니다. (예: /search?q=주차장)
+    // 로그인한 사람(관리자·멤버) 모두 들어올 수 있고, 멤버가 볼 수 없는 게시판 글은 서버(/api/search)에서 걸러집니다.
+    { path: '/search', component: SearchResultView },
   ],
 })
 
