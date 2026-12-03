@@ -511,6 +511,22 @@ app.get('/api/posts', (req, res) => {
   //   4순위: 날짜도 같으면 id가 큰 것(나중에 쓴 글)이 위로 옵니다.
   // 이 정렬이 LIMIT/OFFSET(페이징)보다 먼저 적용되기 때문에,
   // '완료'·'미정' 글은 전체 글 중 맨 마지막 페이지 하단에 위치하게 됩니다.
+  //
+  // 단, '유지보수(완료)' 게시판(maintenance-done)은 예외입니다.
+  //   이 게시판은 이미 끝난 글을 모아두는 곳이라 고정·완료·미정 규칙이 필요 없고,
+  //   유지보수 게시판에서 고정해 둔 글이 옮겨지면서 고정 표시(is_pinned=1)가 그대로 남아
+  //   오래된 고정글이 최신 글보다 위에 보이는 문제가 있었습니다.
+  //   그래서 이 게시판은 등록일(created_at) 최신순으로만 정렬합니다.
+  // 삼항연산자 (조건 ? A : B) : 조건이 true면 A, false면 B를 고르는 짧은 if/else 문법입니다.
+  //   여기서는 게시판에 따라 ORDER BY 뒤에 붙일 정렬 기준 문자열을 고릅니다.
+  // 백틱(`) 문자열 : 여러 줄로 쓸 수 있고 ${...} 안에 변수를 끼워 넣을 수 있는 문자열 문법입니다.
+  const orderBy = board === 'maintenance-done'
+    ? 'p.created_at DESC, p.id DESC'
+    : `p.is_pinned DESC,
+             CASE WHEN p.title LIKE '%완료%' THEN 1 ELSE 0 END ASC,
+             CASE WHEN p.title LIKE '%미정%' THEN 1 ELSE 0 END ASC,
+             p.created_at DESC,
+             p.id DESC`;
   const listSql = `
     SELECT p.id, p.title, p.author, p.created_at, p.updated_at,
            COUNT(DISTINCT c.id) AS comment_count,
@@ -521,11 +537,7 @@ app.get('/api/posts', (req, res) => {
     WHERE p.board = ?
     ${searchParam ? 'AND (p.title LIKE ? OR p.content LIKE ?)' : ''}
     GROUP BY p.id
-    ORDER BY p.is_pinned DESC,
-             CASE WHEN p.title LIKE '%완료%' THEN 1 ELSE 0 END ASC,
-             CASE WHEN p.title LIKE '%미정%' THEN 1 ELSE 0 END ASC,
-             p.created_at DESC,
-             p.id DESC
+    ORDER BY ${orderBy}
     LIMIT ? OFFSET ?
   `;
   // 검색어 유무에 따라 SQL에 넘길 인자 배열이 달라집니다.
